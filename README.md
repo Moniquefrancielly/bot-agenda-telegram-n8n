@@ -1,1 +1,110 @@
-# bot-agenda-telegram-n8n
+# 💇 Bot de Agenda para Cabeleireira (n8n + Telegram)
+
+Bot de Telegram que registra e consulta agendamentos de uma cabeleireira, usando **n8n (Community Edition, gratuito, self-hosted)** e **Google Sheets** como banco de dados.
+
+Projeto de portfólio do bootcamp de n8n.
+
+## Funcionalidades (Fase 1)
+
+- `/agendar` registra um atendimento na planilha (cliente, data, horário, serviço, valor, duração)
+- `/agenda` lista os atendimentos de um dia, com total de atendimentos e valor
+- Checagem de **conflito de horário** (considera a duração de cada atendimento)
+- Validação de data, horário, valor e duração, com mensagens de erro claras
+- Restrição de acesso por `chat_id`
+
+## Comandos
+
+| Comando | Exemplo |
+|---|---|
+| `/agendar cliente; data; horário; serviço; valor; duração (opcional)` | `/agendar Maria; 05/12; 14:00; escova; 80; 45` |
+| `/agenda [data]` | `/agenda 05/12`, `/agenda hoje`, `/agenda amanha` |
+| `/meuid` | mostra o seu `chat_id` |
+| `/ajuda` | lista os comandos |
+
+Detalhes:
+- A duração é em minutos. Se omitida, o padrão é 60.
+- Data aceita `dd/mm` ou `dd/mm/aaaa`. Sem ano, usa o ano atual (ou o próximo, se a data já passou).
+- Valor aceita `80`, `80,50` ou `R$ 80`.
+
+## Fluxo do workflow
+
+```
+Telegram Trigger → Parse comando → Precisa da planilha?
+                                     ├─ sim → Ler planilha → Processar → Gravar?
+                                     │                                    ├─ sim → Gravar agendamento → Confirmar → Responder
+                                     │                                    └─ não → Responder
+                                     └─ não → Responder
+```
+
+- **Parse comando** (Code): interpreta e valida a mensagem.
+- **Processar** (Code): checa conflito e gera o `id`, ou monta a agenda do dia.
+- **Responder** (Telegram): um único nó de resposta para todos os caminhos.
+
+## Planilha
+
+Crie uma planilha no Google Sheets com uma aba chamada **`Agendamentos`** e estes cabeçalhos na linha 1, nesta ordem:
+
+```
+id | cliente | data | horario | servico | valor | duracao_min | status | criado_em
+```
+
+Dica: formate as colunas `data` e `horario` como **Texto simples** (Formatar → Número → Texto simples) para o Google não converter os valores.
+
+## Como rodar no Windows (PowerShell + ngrok)
+
+O Telegram precisa alcançar o n8n por uma URL pública https, então o ngrok expõe o n8n local.
+
+**Terminal 1** (ngrok):
+
+```powershell
+ngrok http 5678
+```
+
+Copie a URL `https://xxxx.ngrok-free.app` que aparece. Na conta gratuita você também pode reservar um domínio fixo no painel do ngrok e usar `ngrok http --url=SEU-DOMINIO.ngrok-free.app 5678`, assim a URL não muda a cada reinício.
+
+**Terminal 2** (n8n):
+
+```powershell
+$env:N8N_WEBHOOK_URL = "https://xxxx.ngrok-free.app/"
+$env:GENERIC_TIMEZONE = "America/Sao_Paulo"
+n8n start
+```
+
+Abra o n8n em `http://localhost:5678`.
+
+> Se a URL do ngrok mudar, reinicie o n8n com a nova `N8N_WEBHOOK_URL` e publique o workflow de novo (Unpublish/Publish) para o Telegram registrar o webhook outra vez.
+
+## Configuração
+
+1. **Bot:** no Telegram, fale com o `@BotFather`, use `/newbot` e guarde o token.
+2. **Importar:** no n8n, menu `⋯` → *Import from file* → `bot-agenda-fase1.json`.
+3. **Credenciais:**
+   - Telegram API (token do BotFather) nos nós *Telegram Trigger* e *Responder*.
+   - Google Sheets OAuth2 nos nós *Ler planilha* e *Gravar agendamento*. Copie a **OAuth Redirect URL** mostrada na credencial (com o ngrok, algo como `https://xxxx.ngrok-free.dev/rest/oauth2-credential/callback`) para *URIs de redirecionamento autorizados* no Google Cloud, e adicione seu e-mail em *Usuários de teste*.
+4. **Planilha:** nos dois nós de Google Sheets, selecione a sua planilha e a aba `Agendamentos`.
+5. **Segurança:** envie `/meuid` ao bot e coloque o número em `ALLOWED_CHAT_IDS` no nó *Parse comando*, por exemplo `[123456789, 987654321]`.
+6. **Publicar** o workflow (botão *Publish*) e testar.
+
+## Testes rápidos
+
+```
+/agendar Mariana; 02/12/2026; 14:30; Escova; 180; →ok
+/agendar Letycia; 02/12/2026; 10:30; Escova; 180; →ok
+/agendar Ana; 02/12/2026; 16:45; corte; 80 →ok
+/agendar Carol; 03/12/2026; 10:00; Progressiva; 200; 120; →ok
+/agendar Kiara; 03/12/2026; 14:00; Pintar; 100; 1,3h; →ok
+/agendar Joana; 04/12; 10:00; Corte; 50 →ok
+/agendar Claudia; 02/12/2026; 11:00; Corte; 80 →avisar conflito
+/agendar Laysa; 32/12/2026; 14:00; Escova; 180; →data inválida
+```
+
+## Roadmap
+
+- [x] **Fase 1:** agendar e consultar
+- [ ] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
+- [ ] **Fase 3:** `/cancelar id` e `/remarcar id; data; horário`
+- [ ] **Fase 4:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
+
+## Stack
+
+n8n (Community) · Telegram Bot API · Google Sheets · JavaScript (nó Code) · ngrok
