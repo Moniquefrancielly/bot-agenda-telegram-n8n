@@ -96,6 +96,7 @@ Abra o n8n em `http://localhost:5678`.
 /agendar Joana; 04/12; 10:00; Corte; 50 →ok
 /agendar Claudia; 02/12/2026; 11:00; Corte; 80 →avisar conflito
 /agendar Laysa; 32/12/2026; 14:00; Escova; 180; →data inválida
+/agenda 02/12/2026 →consulta
 ```
 
 ## Roadmap
