@@ -1,5 +1,5 @@
 {
-  "name": "Bot Agenda Cabeleireira - Fase 1",
+  "name": "Bot Agenda Cabeleireira - Fase 1 copy",
   "nodes": [
     {
       "parameters": {
@@ -7,7 +7,7 @@
         "height": 340,
         "width": 460
       },
-      "id": "8127f2cb-14a7-438c-9181-3abf101e9e64",
+      "id": "fe7e6fb8-a516-423f-8ab0-9d2c299bf1a8",
       "name": "Instruções",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -23,7 +23,7 @@
         ],
         "additionalFields": {}
       },
-      "id": "081959e8-786d-460e-a15d-a2ab6bd5b030",
+      "id": "0ebf9c9e-0373-4af4-bb85-43b0d1244153",
       "name": "Telegram Trigger",
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.2,
@@ -31,7 +31,7 @@
         128,
         464
       ],
-      "webhookId": "5015767d-563f-4c69-9e81-b3316e222926",
+      "webhookId": "eddb4ccf-63b9-4ad6-a061-8b118ad0d34d",
       "credentials": {
         "telegramApi": {
           "id": "8XgYSEQpbBfBUDfp",
@@ -41,9 +41,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ===== CONFIGURAÇÃO =====\n  // Vazio [] = aceita qualquer chat. Descubra seu ID mandando /meuid pro bot e preencha, ex: [123456789, 987654321]\n  const ALLOWED_CHAT_IDS = [123456789];\n  const TZ = 'America/Sao_Paulo';\n  const DURACAO_PADRAO_MIN = 60;\n  // ========================\n\n  const AJUDA = [\n    '💇 Bot de agenda',\n    '',\n    'Comandos:',\n    '/agendar cliente; data; horário; serviço; valor; duração (opcional)',\n    'Ex: /agendar Maria; 05/12; 14:00; escova; 80; 45',\n    'Duração: 45 (minutos), 2h, 1h30 ou 2:00. Padrão: 60 min.',\n    '',\n    '/agenda [data]',\n    'Ex: /agenda 05/12  |  /agenda hoje  |  /agenda amanha',\n    '',\n    '/meuid - mostra o seu chat_id',\n  ].join('\\n');\n\n  const msg = $input.first().json.message || {};\n  const chat_id = msg.chat?.id;\n  const texto = (msg.text || '').trim();\n  const responder = (text) => [{ json: { cmd: 'resposta', precisa_planilha: false, chat_id, text } }];\n\n  const pad = (n) => String(n).padStart(2, '0');\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());\n  const [hy, hm, hd] = iso.split('-').map(Number);\n  const hojeUTC = Date.UTC(hy, hm - 1, hd);\n  const fmt = (y, m, d) => `${pad(d)}/${pad(m)}/${y}`;\n\n  const parseData = (entrada, proximoAno) => {\n    const s = (entrada || '').trim().toLowerCase();\n    if (s === 'hoje') return fmt(hy, hm, hd);\n    if (s === 'amanha' || s === 'amanhã') {\n      const d = new Date(hojeUTC + 86400000);\n      return fmt(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());\n    }\n    const m = s.match(/^(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{2}|\\d{4}))?$/);\n    if (!m) return null;\n    const dia = Number(m[1]);\n    const mes = Number(m[2]);\n    let ano = m[3] ? Number(m[3]) : hy;\n    if (m[3] && ano < 100) ano += 2000;\n    // sem ano e data já passada: assume o ano seguinte (só para agendar)\n    if (!m[3] && proximoAno && Date.UTC(ano, mes - 1, dia) < hojeUTC) ano += 1;\n    const d = new Date(Date.UTC(ano, mes - 1, dia));\n    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null;\n    return fmt(ano, mes, dia);\n  };\n\n  const parseHora = (entrada) => {\n    const m = (entrada || '').trim().toLowerCase().match(/^(\\d{1,2})(?:[:h](\\d{2})?)?$/);\n    if (!m) return null;\n    const h = Number(m[1]);\n    const min = m[2] ? Number(m[2]) : 0;\n    if (h > 23 || min > 59) return null;\n    return `${pad(h)}:${pad(min)}`;\n  };\n\n  const parseValor = (entrada) => {\n    let s = (entrada || '').replace(/R\\$|\\s/gi, '');\n    if (s.includes(',')) s = s.replace(/\\./g, '').replace(',', '.');\n    const n = Number(s);\n    return s !== '' && Number.isFinite(n) && n >= 0 ? n : null;\n  };\n\n  // aceita: 120 | 90min | 2h | 2h30 | 1h30min | 2:00 | 1,5h\n  const parseDuracao = (entrada) => {\n    const s = (entrada || '').trim().toLowerCase().replace(/\\s+/g, '');\n    let x;\n    if ((x = s.match(/^(\\d+):(\\d{2})$/))) return Number(x[1]) * 60 + Number(x[2]);\n    if ((x = s.match(/^(\\d+)h(\\d{1,2})(?:min)?$/))) return Number(x[1]) * 60 + Number(x[2]);\n    if ((x = s.match(/^(\\d+(?:[.,]\\d+)?)h$/))) return Math.round(Number(x[1].replace(',', '.')) * 60);\n    if ((x = s.match(/^(\\d+)(?:min)?$/))) return Number(x[1]);\n    return null;\n  };\n\n  if (!texto) return responder('Só entendo mensagens de texto. Envie /ajuda.');\n\n  const m = texto.match(/^\\/(\\w+)(?:@\\w+)?\\s*([\\s\\S]*)$/);\n  if (!m) return responder('Não entendi.\\n\\n' + AJUDA);\n\n  const comando = m[1].toLowerCase();\n  const args = m[2].trim();\n\n  if (comando === 'meuid') return responder(`Seu chat_id: ${chat_id}`);\n\n  if (ALLOWED_CHAT_IDS.length && !ALLOWED_CHAT_IDS.includes(chat_id)) {\n    return responder('⛔ Você não tem acesso a este bot.');\n  }\n\n  if (['start', 'ajuda', 'help'].includes(comando)) return responder(AJUDA);\n\n  if (comando === 'agenda') {\n    const data = parseData(args || 'hoje', false);\n    if (!data) return responder('Data inválida. Ex: /agenda 05/12  |  /agenda hoje  |  /agenda amanha');\n    return [{ json: { cmd: 'agenda', precisa_planilha: true, chat_id, data } }];\n  }\n\n  if (comando === 'agendar') {\n    const partes = args.replace(/[;\\s]+$/, '').split(';').map((s) => s.trim());\n    if (partes.length < 5 || partes.length > 6 || partes.slice(0, 5).some((s) => !s)) {\n      return responder('Formato: /agendar cliente; data; horário; serviço; valor; duração (opcional)\\nEx: /agendar Maria; 05/12; 14:00; escova; 80');\n    }\n    const [cliente, dataTxt, horaTxt, servico, valorTxt, duracaoTxt] = partes;\n\n    const data = parseData(dataTxt, true);\n    if (!data) return responder(`Data inválida: \"${dataTxt}\". Use dd/mm ou dd/mm/aaaa.`);\n    const [dd, mm, aa] = data.split('/').map(Number);\n    if (Date.UTC(aa, mm - 1, dd) < hojeUTC) return responder(`A data ${data} já passou.`);\n\n    const horario = parseHora(horaTxt);\n    if (!horario) return responder(`Horário inválido: \"${horaTxt}\". Use HH:MM, ex: 14:00.`);\n\n    const valor = parseValor(valorTxt);\n    if (valor === null) return responder(`Valor inválido: \"${valorTxt}\". Ex: 80 ou 80,50.`);\n\n    const duracao_min = duracaoTxt ? parseDuracao(duracaoTxt) : DURACAO_PADRAO_MIN;\n    if (duracao_min === null || duracao_min < 5 || duracao_min > 600) {\n      return responder(`Duração inválida: \"${duracaoTxt}\". Use minutos (120) ou horas (2h, 1h30, 2:00), entre 5 min e 10h.`);\n    }\n\n    return [{ json: { cmd: 'agendar', precisa_planilha: true, chat_id, cliente, data, horario, servico, valor, duracao_min } }];\n  }\n\n  return responder(`Comando /${comando} não existe.\\n\\n` + AJUDA);"
+        "jsCode": "// ===== CONFIGURAÇÃO =====\n  // Vazio [] = aceita qualquer chat. Descubra seu ID mandando /meuid pro bot e preencha, ex: [123456789, 987654321]\n  const ALLOWED_CHAT_IDS = [1234567890];\n  const TZ = 'America/Sao_Paulo';\n  const DURACAO_PADRAO_MIN = 60;\n // ========================\n\n  const AJUDA = [\n    '💇 Bot de agenda',\n    '',\n    'Comandos:',\n    '/agendar cliente; data; horário; serviço; valor; duração (opcional)',\n    'Ex: /agendar Maria; 05/12; 14:00; escova; 80; 45',\n    'Duração: 45 (minutos), 2h, 1h30 ou 2:00. Padrão: 60 min.',\n    '',\n    '/agenda [data]',\n    'Ex: /agenda 05/12  |  /agenda hoje  |  /agenda amanha',\n    '',\n    '/remarcar id; nova data; novo horário',\n    'Ex: /remarcar 7; 05/12; 15:00',\n    '',\n    '/cancelar id',\n    'Ex: /cancelar 3 (o id aparece na /agenda, depois do #)',\n    '',\n    '/meuid - mostra o seu chat_id',\n  ].join('\\n');\n\n  const msg = $input.first().json.message || {};\n  const chat_id = msg.chat?.id;\n  const texto = (msg.text || '').trim();\n  const responder = (text) => [{ json: { cmd: 'resposta', precisa_planilha: false, chat_id, text } }];\n\n  const pad = (n) => String(n).padStart(2, '0');\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());\n  const [hy, hm, hd] = iso.split('-').map(Number);\n  const hojeUTC = Date.UTC(hy, hm - 1, hd);\n  const fmt = (y, m, d) => `${pad(d)}/${pad(m)}/${y}`;\n\n  const parseData = (entrada, proximoAno) => {\n    const s = (entrada || '').trim().toLowerCase();\n    if (s === 'hoje') return fmt(hy, hm, hd);\n    if (s === 'amanha' || s === 'amanhã') {\n      const d = new Date(hojeUTC + 86400000);\n      return fmt(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());\n    }\n    const m = s.match(/^(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{2}|\\d{4}))?$/);\n    if (!m) return null;\n    const dia = Number(m[1]);\n    const mes = Number(m[2]);\n    let ano = m[3] ? Number(m[3]) : hy;\n    if (m[3] && ano < 100) ano += 2000;\n    // sem ano e data já passada: assume o ano seguinte (só para agendar)\n    if (!m[3] && proximoAno && Date.UTC(ano, mes - 1, dia) < hojeUTC) ano += 1;\n    const d = new Date(Date.UTC(ano, mes - 1, dia));\n    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null;\n    return fmt(ano, mes, dia);\n  };\n\n  const parseHora = (entrada) => {\n    const m = (entrada || '').trim().toLowerCase().match(/^(\\d{1,2})(?:[:h](\\d{2})?)?$/);\n    if (!m) return null;\n    const h = Number(m[1]);\n    const min = m[2] ? Number(m[2]) : 0;\n    if (h > 23 || min > 59) return null;\n    return `${pad(h)}:${pad(min)}`;\n  };\n\n  const parseValor = (entrada) => {\n    let s = (entrada || '').replace(/R\\$|\\s/gi, '');\n    if (s.includes(',')) s = s.replace(/\\./g, '').replace(',', '.');\n    const n = Number(s);\n    return s !== '' && Number.isFinite(n) && n >= 0 ? n : null;\n  };\n\n  // aceita: 120 | 90min | 2h | 2h30 | 1h30min | 2:00 | 1,5h\n  const parseDuracao = (entrada) => {\n    const s = (entrada || '').trim().toLowerCase().replace(/\\s+/g, '');\n    let x;\n    if ((x = s.match(/^(\\d+):(\\d{2})$/))) return Number(x[1]) * 60 + Number(x[2]);\n    if ((x = s.match(/^(\\d+)h(\\d{1,2})(?:min)?$/))) return Number(x[1]) * 60 + Number(x[2]);\n    if ((x = s.match(/^(\\d+(?:[.,]\\d+)?)h$/))) return Math.round(Number(x[1].replace(',', '.')) * 60);\n    if ((x = s.match(/^(\\d+)(?:min)?$/))) return Number(x[1]);\n    return null;\n  };\n\n  if (!texto) return responder('Só entendo mensagens de texto. Envie /ajuda.');\n\n  const m = texto.match(/^\\/(\\w+)(?:@\\w+)?\\s*([\\s\\S]*)$/);\n  if (!m) return responder('Não entendi.\\n\\n' + AJUDA);\n\n  const comando = m[1].toLowerCase();\n  const args = m[2].trim();\n\n  if (comando === 'meuid') return responder(`Seu chat_id: ${chat_id}`);\n\n  if (ALLOWED_CHAT_IDS.length && !ALLOWED_CHAT_IDS.includes(chat_id)) {\n    return responder('⛔ Você não tem acesso a este bot.');\n  }\n\n  if (['start', 'ajuda', 'help'].includes(comando)) return responder(AJUDA);\n\n  if (comando === 'agenda') {\n    const data = parseData(args || 'hoje', false);\n    if (!data) return responder('Data inválida. Ex: /agenda 05/12  |  /agenda hoje  |  /agenda amanha');\n    return [{ json: { cmd: 'agenda', precisa_planilha: true, chat_id, data } }];\n  }\n\n  if (comando === 'agendar') {\n    const partes = args.replace(/[;\\s]+$/, '').split(';').map((s) => s.trim());\n    if (partes.length < 5 || partes.length > 6 || partes.slice(0, 5).some((s) => !s)) {\n      return responder('Formato: /agendar cliente; data; horário; serviço; valor; duração (opcional)\\nEx: /agendar Maria; 05/12; 14:00; escova; 80');\n    }\n    const [cliente, dataTxt, horaTxt, servico, valorTxt, duracaoTxt] = partes;\n\n    const data = parseData(dataTxt, true);\n    if (!data) return responder(`Data inválida: \"${dataTxt}\". Use dd/mm ou dd/mm/aaaa.`);\n    const [dd, mm, aa] = data.split('/').map(Number);\n    if (Date.UTC(aa, mm - 1, dd) < hojeUTC) return responder(`A data ${data} já passou.`);\n\n    const horario = parseHora(horaTxt);\n    if (!horario) return responder(`Horário inválido: \"${horaTxt}\". Use HH:MM, ex: 14:00.`);\n\n    const valor = parseValor(valorTxt);\n    if (valor === null) return responder(`Valor inválido: \"${valorTxt}\". Ex: 80 ou 80,50.`);\n\n    const duracao_min = duracaoTxt ? parseDuracao(duracaoTxt) : DURACAO_PADRAO_MIN;\n    if (duracao_min === null || duracao_min < 5 || duracao_min > 600) {\n      return responder(`Duração inválida: \"${duracaoTxt}\". Use minutos (120) ou horas (2h, 1h30, 2:00), entre 5 min e 10h.`);\n    }\n\n    return [{ json: { cmd: 'agendar', precisa_planilha: true, chat_id, cliente, data, horario, servico, valor, duracao_min } }];\n  }\n\n  if (comando === 'remarcar') {\n    const partes = args.replace(/[;\\s]+$/, '').split(';').map((s) => s.trim());\n    if (partes.length !== 3 || partes.some((s) => !s)) {\n      return responder('Formato: /remarcar id; nova data; novo horário\\nEx: /remarcar 7; 05/12; 15:00 (o id aparece na /agenda, depois do #)');\n    }\n    const [idTxt, dataTxt, horaTxt] = partes;\n    const idLimpo = idTxt.replace(/^#/, '');\n    if (!/^\\d+$/.test(idLimpo)) return responder(`Id inválido: \"${idTxt}\". O id aparece na /agenda, depois do #.`);\n\n    const data = parseData(dataTxt, true);\n    if (!data) return responder(`Data inválida: \"${dataTxt}\". Use dd/mm ou dd/mm/aaaa.`);\n    const [dd, mm, aa] = data.split('/').map(Number);\n    if (Date.UTC(aa, mm - 1, dd) < hojeUTC) return responder(`A data ${data} já passou.`);\n\n    const horario = parseHora(horaTxt);\n    if (!horario) return responder(`Horário inválido: \"${horaTxt}\". Use HH:MM, ex: 15:00.`);\n\n    return [{ json: { cmd: 'remarcar', precisa_planilha: true, chat_id, id: Number(idLimpo), data, horario } }];\n  }\n\n  if (comando === 'cancelar') {\n    const idTxt = args.replace(/^#/, '').trim();\n    if (!/^\\d+$/.test(idTxt)) {\n      return responder('Formato: /cancelar id\\nEx: /cancelar 3 (o id aparece na /agenda, depois do #)');\n    }\n    return [{ json: { cmd: 'cancelar', precisa_planilha: true, chat_id, id: Number(idTxt) } }];\n  }\n\n  return responder(`Comando /${comando} não existe.\\n\\n` + AJUDA);"
       },
-      "id": "112cb11b-14e4-4d85-a025-15a0090288b7",
+      "id": "499ff6a3-7cf0-4ee3-b297-4414980b4640",
       "name": "Parse comando",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -77,7 +77,7 @@
         },
         "options": {}
       },
-      "id": "6c265075-c39a-4da7-8521-d66cdd151b4d",
+      "id": "5fdaadc9-3f3f-4b53-bfb9-5c009a0682cd",
       "name": "Precisa da planilha?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -102,7 +102,7 @@
         },
         "options": {}
       },
-      "id": "dd3d0e11-ccb5-48c5-a341-fa11396a0890",
+      "id": "331d5153-cd03-444b-8164-ef345cbfb7ad",
       "name": "Ler planilha",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -120,9 +120,9 @@
     },
     {
       "parameters": {
-        "jsCode": "const p = $('Parse comando').first().json;\n  const rows = $input.all().map((i) => i.json).filter((r) => r && String(r.id ?? '').trim() !== '');\n\n  const pad = (n) => String(n).padStart(2, '0');\n  const normData = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n    return x ? `${pad(x[1])}/${pad(x[2])}/${x[3]}` : String(s ?? '').trim();\n  };\n  const normHora = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2}):(\\d{2})/);\n    return x ? `${pad(x[1])}:${x[2]}` : '00:00';\n  };\n  const toMin = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };\n  const numero = (v) => {\n    let s = String(v ?? '').replace(/R\\$|\\s/gi, '');\n    if (s.includes(',')) s = s.replace(/\\./g, '').replace(',', '.');\n    const n = Number(s);\n    return Number.isFinite(n) ? n : 0;\n  };\n  const brl = (n) => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n\n  const ativos = rows.filter((r) => String(r.status ?? '').trim().toLowerCase() !== 'cancelado');\n\n  const semana = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\n  const [d, mes, ano] = p.data.split('/').map(Number);\n  const diaSemana = semana[new Date(Date.UTC(ano, mes - 1, d)).getUTCDay()];\n\n  // ---- /agenda ----\n  if (p.cmd === 'agenda') {\n    const dia = ativos\n      .filter((r) => normData(r.data) === p.data)\n      .sort((a, b) => toMin(normHora(a.horario)) - toMin(normHora(b.horario)));\n\n    if (!dia.length) {\n      return [{ json: { gravar: false, chat_id: p.chat_id, text: `📅 ${p.data} (${diaSemana}): nenhum agendamento.` } }];\n    }\n    const linhas = dia.map((r) => `${normHora(r.horario)} - ${r.cliente} | ${r.servico} | ${brl(numero(r.valor))} | #${r.id}`);\n    const total = dia.reduce((soma, r) => soma + numero(r.valor), 0);\n    const text = [`📅 Agenda de ${p.data} (${diaSemana})`, '', ...linhas, '', `Total: ${dia.length} atendimento(s) | ${brl(total)}`].join('\\n');\n    return [{ json: { gravar: false, chat_id: p.chat_id, text } }];\n  }\n\n  // ---- /agendar: checagem de conflito ----\n  const ini = toMin(p.horario);\n  const fim = ini + p.duracao_min;\n  const conflito = ativos.find((r) => {\n    if (normData(r.data) !== p.data) return false;\n    const a = toMin(normHora(r.horario));\n    const b = a + (Number(r.duracao_min) || 60);\n    return ini < b && a < fim;\n  });\n\n  if (conflito) {\n    const text = `⚠️ Conflito em ${p.data}: já existe atendimento de ${conflito.cliente} às ${normHora(conflito.horario)} (${conflito.servico}). Escolha outro horário.`;\n    return [{ json: { gravar: false, chat_id: p.chat_id, text } }];\n  }\n\n  const id = Math.max(0, ...rows.map((r) => Number(r.id) || 0)) + 1;\n  const text = [\n    `✅ Agendado! (#${id})`,\n    `Cliente: ${p.cliente}`,\n    `Data: ${p.data} (${diaSemana}) às ${p.horario}`,\n    `Serviço: ${p.servico} (${p.duracao_min} min)`,\n    `Valor: ${brl(p.valor)}`,\n  ].join('\\n');\n\n  return [{\n    json: {\n      gravar: true,\n      chat_id: p.chat_id,\n      id,\n      cliente: p.cliente,\n      data: p.data,\n      horario: p.horario,\n      servico: p.servico,\n      valor: p.valor,\n      duracao_min: p.duracao_min,\n      status: 'agendado',\n      criado_em: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),\n      text,\n    },\n  }];"
+        "jsCode": "const p = $('Parse comando').first().json;\n  const rows = $input.all().map((i) => i.json).filter((r) => r && String(r.id ?? '').trim() !== '');\n\n  const pad = (n) => String(n).padStart(2, '0');\n  const normData = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n    return x ? `${pad(x[1])}/${pad(x[2])}/${x[3]}` : String(s ?? '').trim();\n  };\n  const normHora = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2}):(\\d{2})/);\n    return x ? `${pad(x[1])}:${x[2]}` : '00:00';\n  };\n  const toMin = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };\n  const numero = (v) => {\n    let s = String(v ?? '').replace(/R\\$|\\s/gi, '');\n    if (s.includes(',')) s = s.replace(/\\./g, '').replace(',', '.');\n    const n = Number(s);\n    return Number.isFinite(n) ? n : 0;\n  };\n  const brl = (n) => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n  const cancelado = (r) => String(r.status ?? '').trim().toLowerCase() === 'cancelado';\n\n  // resposta simples: não grava e não atualiza a planilha\n  const resp = (text) => [{ json: { gravar: false, atualizar: false, chat_id: p.chat_id, text } }];\n\n  const ativos = rows.filter((r) => !cancelado(r));\n\n  // ---- /cancelar ----\n  if (p.cmd === 'cancelar') {\n    const alvo = rows.find((r) => Number(r.id) === p.id);\n    if (!alvo) return resp(`❌ Não encontrei o atendimento #${p.id}. Confira o id na /agenda.`);\n    if (cancelado(alvo)) return resp(`O atendimento #${p.id} (${alvo.cliente}) já está cancelado.`);\n    const text = [\n      `🗑️ Cancelado: #${p.id}`,\n      `Cliente: ${alvo.cliente}`,\n      `Data: ${normData(alvo.data)} às ${normHora(alvo.horario)}`,\n      `Serviço: ${alvo.servico}`,\n    ].join('\\n');\n    return [{ json: { gravar: false, atualizar: true, chat_id: p.chat_id, id: p.id, data: normData(alvo.data), horario: normHora(alvo.horario), status: 'cancelado', text } }];\n  }\n\n  const semana = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\n  const [d, mes, ano] = p.data.split('/').map(Number);\n  const diaSemana = semana[new Date(Date.UTC(ano, mes - 1, d)).getUTCDay()];\n\n  // ---- /remarcar ----\n  if (p.cmd === 'remarcar') {\n    const alvo = rows.find((r) => Number(r.id) === p.id);\n    if (!alvo) return resp(`❌ Não encontrei o atendimento #${p.id}. Confira o id na /agenda.`);\n    if (cancelado(alvo)) return resp(`O atendimento #${p.id} (${alvo.cliente}) está cancelado e não pode ser remarcado. Faça um novo /agendar.`);\n    if (normData(alvo.data) === p.data && normHora(alvo.horario) === p.horario) {\n      return resp(`O atendimento #${p.id} já está em ${p.data} às ${p.horario}.`);\n    }\n\n    const dur = Number(alvo.duracao_min) || 60;\n    const ini = toMin(p.horario);\n    const fim = ini + dur;\n    const conflito = ativos.filter((r) => Number(r.id) !== p.id).find((r) => {\n      if (normData(r.data) !== p.data) return false;\n      const a = toMin(normHora(r.horario));\n      const b = a + (Number(r.duracao_min) || 60);\n      return ini < b && a < fim;\n    });\n    if (conflito) {\n      return resp(`⚠️ Conflito em ${p.data}: já existe atendimento de ${conflito.cliente} às ${normHora(conflito.horario)} (${conflito.servico}). Escolha outro horário.`);\n    }\n\n    const text = [\n      `🔄 Remarcado: #${p.id}`,\n      `Cliente: ${alvo.cliente}`,\n      `De: ${normData(alvo.data)} às ${normHora(alvo.horario)}`,\n      `Para: ${p.data} (${diaSemana}) às ${p.horario}`,\n      `Serviço: ${alvo.servico} (${dur} min)`,\n    ].join('\\n');\n    return [{ json: { gravar: false, atualizar: true, chat_id: p.chat_id, id: p.id, data: p.data, horario: p.horario, status: String(alvo.status || 'agendado').trim(), text } }];\n  }\n\n  // ---- /agenda ----\n  if (p.cmd === 'agenda') {\n    const dia = ativos\n      .filter((r) => normData(r.data) === p.data)\n      .sort((a, b) => toMin(normHora(a.horario)) - toMin(normHora(b.horario)));\n\n    if (!dia.length) return resp(`📅 ${p.data} (${diaSemana}): nenhum agendamento.`);\n\n    const linhas = dia.map((r) => `${normHora(r.horario)} - ${r.cliente} | ${r.servico} | ${brl(numero(r.valor))} | #${r.id}`);\n    const total = dia.reduce((soma, r) => soma + numero(r.valor), 0);\n    return resp([`📅 Agenda de ${p.data} (${diaSemana})`, '', ...linhas, '', `Total: ${dia.length} atendimento(s) | ${brl(total)}`].join('\\n'));\n  }\n\n  // ---- /agendar: checagem de conflito ----\n  const ini = toMin(p.horario);\n  const fim = ini + p.duracao_min;\n  const conflito = ativos.find((r) => {\n    if (normData(r.data) !== p.data) return false;\n    const a = toMin(normHora(r.horario));\n    const b = a + (Number(r.duracao_min) || 60);\n    return ini < b && a < fim;\n  });\n\n  if (conflito) {\n    return resp(`⚠️ Conflito em ${p.data}: já existe atendimento de ${conflito.cliente} às ${normHora(conflito.horario)} (${conflito.servico}). Escolha outro horário.`);\n  }\n\n  const id = Math.max(0, ...rows.map((r) => Number(r.id) || 0)) + 1;\n  const text = [\n    `✅ Agendado! (#${id})`,\n    `Cliente: ${p.cliente}`,\n    `Data: ${p.data} (${diaSemana}) às ${p.horario}`,\n    `Serviço: ${p.servico} (${p.duracao_min} min)`,\n    `Valor: ${brl(p.valor)}`,\n  ].join('\\n');\n\n  return [{\n    json: {\n      gravar: true,\n      atualizar: false,\n      chat_id: p.chat_id,\n      id,\n      cliente: p.cliente,\n      data: p.data,\n      horario: p.horario,\n      servico: p.servico,\n      valor: p.valor,\n      duracao_min: p.duracao_min,\n      status: 'agendado',\n      criado_em: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),\n      text,\n    },\n  }];"
       },
-      "id": "bd945b9d-7967-4e3f-a6ab-2d5eede90caa",
+      "id": "8f5ab2cb-1d55-46c8-a0fe-d3f2f2f85765",
       "name": "Processar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -156,7 +156,7 @@
         },
         "options": {}
       },
-      "id": "320d352c-6cfd-4fd5-9620-1ff27147902a",
+      "id": "7251132a-6304-4675-a497-47fbc1499e8c",
       "name": "Gravar?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -295,13 +295,13 @@
           "cellFormat": "RAW"
         }
       },
-      "id": "4f8e144d-4cd1-4076-97d3-1f1b52d7246a",
+      "id": "b22468b7-9ef7-482f-aefc-99dadbae1070",
       "name": "Gravar agendamento",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1440,
-        288
+        1504,
+        224
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -314,13 +314,13 @@
       "parameters": {
         "jsCode": "const d = $('Processar').first().json;\n  return [{ json: { chat_id: d.chat_id, text: d.text } }];"
       },
-      "id": "b03cf798-d1ed-4838-b59f-29fe58f0fe3f",
+      "id": "e184e538-923f-435e-bc8e-579a6174658d",
       "name": "Confirmar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1664,
-        288
+        1824,
+        176
       ]
     },
     {
@@ -332,19 +332,193 @@
           "parse_mode": "HTML"
         }
       },
-      "id": "d5bb358e-8259-4776-af76-2e4699fbcedd",
+      "id": "92807154-ccfd-468e-ba93-5305a0314297",
       "name": "Responder",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1888,
-        464
+        1936,
+        512
       ],
-      "webhookId": "c048612f-b89d-42a8-8c12-594a9924be22",
+      "webhookId": "d75beb5b-f551-4ac5-a0eb-155c1b2ac926",
       "credentials": {
         "telegramApi": {
-          "id": "8XgYSEQpbBfBUDfp",
+          "id": "8gYY]LSPQpbBfB6Dfp",
           "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d315d14-f69d-49e8-8286-acffe818ab9b",
+              "leftValue": "={{ $json.atualizar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5bd05d07-ad42-472a-9fd3-4d675852719f",
+      "name": "Cancelar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1oPOtsxE6akDZk4c76Ta3JtWF3MgO0I37GqS5z3e-QdU",
+          "mode": "list",
+          "cachedResultName": "AgendaCabelereira",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oPOtsxE6akDZk4c76Ta3JtWF3MgO0I37GqS5z3e-QdU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Agendamentos",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "status": "={{ $json.status }}",
+            "data": "={{ $json.data }}",
+            "horario": "={{ $json.horario }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "horario",
+              "displayName": "horario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "servico",
+              "displayName": "servico",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "valor",
+              "displayName": "valor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "duracao_min",
+              "displayName": "duracao_min",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "criado_em",
+              "displayName": "criado_em",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "ab56tyewasf-b7d2-493b-8008-1e327fc9515c",
+      "name": "Atualizar Planilha",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ALHMKHGrtuzfLtyeS",
+          "name": "Google Sheets account"
         }
       }
     }
@@ -424,7 +598,7 @@
         ],
         [
           {
-            "node": "Responder",
+            "node": "Cancelar?",
             "type": "main",
             "index": 0
           }
@@ -452,6 +626,35 @@
           }
         ]
       ]
+    },
+    "Cancelar?": {
+      "main": [
+        [
+          {
+            "node": "Atualizar Planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar Planilha": {
+      "main": [
+        [
+          {
+            "node": "Confirmar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -459,12 +662,12 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "6c5e49bc-de69-4169-ab36-c17436128d3d",
+  "versionId": "e35f6b16-e970-4c49-a0cb-9846cf4d4003",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "4d79504f233504c06909089936ea5de90202291b00f104564c9186f193fa8e11"
   },
   "nodeGroups": [],
-  "id": "lCoZtxV3qZcxAeQn",
+  "id": "amEYS9HddzTnxtIU",
   "tags": []
 }
