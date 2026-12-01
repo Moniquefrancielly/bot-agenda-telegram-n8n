@@ -12,6 +12,8 @@ Projeto de portfólio do bootcamp de n8n.
 - Validação de data, horário, valor e duração, com mensagens de erro claras
 - Restrição de acesso por `chat_id`
 - **Lembrete diário às 19h** com os atendimentos do dia seguinte (Fase 2)
+- `/cancelar` cancela um atendimento (ele deixa de aparecer na agenda e no lembrete)
+- `/remarcar` muda a data e o horário de um atendimento, com checagem de conflito
 
 ## Comandos
 
@@ -21,11 +23,16 @@ Projeto de portfólio do bootcamp de n8n.
 | `/agenda [data]` | `/agenda 05/12`, `/agenda hoje`, `/agenda amanha` |
 | `/meuid` | mostra o seu `chat_id` |
 | `/ajuda` | lista os comandos |
+| `/remarcar id; nova data; novo horário` | `/remarcar 7; 05/12; 15:00` |
+| `/cancelar id` | `/cancelar 7` |
 
 Detalhes:
 - A duração é em minutos. Se omitida, o padrão é 60.
 - Data aceita `dd/mm` ou `dd/mm/aaaa`. Sem ano, usa o ano atual (ou o próximo, se a data já passou).
 - Valor aceita `80`, `80,50` ou `R$ 80`.
+- O `id` aparece na `/agenda`, depois do `#`. Também funciona `/cancelar #7`.
+- `/remarcar` mantém cliente, serviço, valor e duração. Só muda data e horário.
+- Atendimentos cancelados não podem ser remarcados: faça um novo `/agendar`.
 
 ## Fluxo do workflow
 
@@ -33,7 +40,9 @@ Detalhes:
 Telegram Trigger → Parse comando → Precisa da planilha?
                                      ├─ sim → Ler planilha → Processar → Gravar?
                                      │                                    ├─ sim → Gravar agendamento → Confirmar → Responder
-                                     │                                    └─ não → Responder
+                                     │                                    └─ não → Cancelar/remarcar?
+                                     │                                               ├─ sim → Atualizar planilha → Confirmar → Responder
+                                     │                                               └─ não → Responder
                                      └─ não → Responder
 ```
 
@@ -79,7 +88,7 @@ Crie uma planilha no Google Sheets com uma aba chamada **`Agendamentos`** e este
 ```
 id | cliente | data | horario | servico | valor | duracao_min | status | criado_em
 ```
-
+Valores da coluna `status`: `agendado` ou `cancelado`. Atendimentos cancelados são ignorados na agenda, na checagem de conflito e no lembrete.
 Dica: formate as colunas `data` e `horario` como **Texto simples** (Formatar → Número → Texto simples) para o Google não converter os valores.
 
 ## Como rodar no Windows (PowerShell + ngrok)
@@ -129,13 +138,17 @@ Abra o n8n em `http://localhost:5678`.
 /agendar Claudia; 02/12/2026; 11:00; Corte; 80 →avisar conflito
 /agendar Laysa; 32/12/2026; 14:00; Escova; 180; →data inválida
 /agenda 02/12/2026 →consulta
+/cancelar 7  → cancela
+/remarcar 4; 04/12; 08:00  → remarca e confirma
+/cancelar 7  → "já está cancelado"
+/remarcar 30; 06/12; 11:00    → "Não encontrei o atendimento #30"
 ```
 
 ## Roadmap
 
 - [x] **Fase 1:** agendar e consultar
 - [x] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
-- [ ] **Fase 3:** `/cancelar id` e `/remarcar id; data; horário`
+- [x] **Fase 3:** cancelar e remarcar
 - [ ] **Fase 4:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
 ## Stack
