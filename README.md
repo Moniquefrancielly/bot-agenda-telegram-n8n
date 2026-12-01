@@ -11,6 +11,7 @@ Projeto de portfólio do bootcamp de n8n.
 - Checagem de **conflito de horário** (considera a duração de cada atendimento)
 - Validação de data, horário, valor e duração, com mensagens de erro claras
 - Restrição de acesso por `chat_id`
+- **Lembrete diário às 19h** com os atendimentos do dia seguinte (Fase 2)
 
 ## Comandos
 
@@ -39,6 +40,37 @@ Telegram Trigger → Parse comando → Precisa da planilha?
 - **Parse comando** (Code): interpreta e valida a mensagem.
 - **Processar** (Code): checa conflito e gera o `id`, ou monta a agenda do dia.
 - **Responder** (Telegram): um único nó de resposta para todos os caminhos.
+
+## Lembrete diário (Fase 2)
+
+Um segundo workflow (`workflows/lembrete-diario.json`) envia todo dia, às **19:00**, a agenda do dia seguinte para a cabeleireira.
+
+```
+Todo dia às 19h ─┐
+                 ├→ Ler agenda → Montar lembrete → Enviar lembrete
+Testar agora ────┘
+```
+
+Exemplo de mensagem:
+
+```
+🔔 Agenda de amanhã (quinta-feira, 03/12/2026)
+
+10:00 - Carol | Progressiva | 2h | R$ 200,00
+14:00 - Kiara | Pintar | 1h18 | R$ 100,00
+
+Total: 2 atendimento(s) | 3h18 | R$ 300,00
+```
+
+- Lê a mesma planilha em que o bot grava e ordena por horário.
+- Ignora atendimentos com status `cancelado`.
+- Quando não há atendimentos, avisa "nenhum agendamento" (configurável em `AVISAR_SE_VAZIO`).
+- O destinatário é definido em `CHAT_ID_DESTINO`, no nó *Montar lembrete*.
+- O botão **Testar agora** permite receber a mensagem na hora, sem esperar as 19h.
+
+**Configuração:** importe o JSON em um workflow novo, escolha as credenciais (Google Sheets e Telegram), a planilha e a aba `Agendamentos`, ajuste `CHAT_ID_DESTINO` e clique em **Publish**.
+
+> O n8n precisa estar rodando às 19h. Se estiver desligado nesse horário, o lembrete daquele dia não é enviado.
 
 ## Planilha
 
@@ -102,7 +134,7 @@ Abra o n8n em `http://localhost:5678`.
 ## Roadmap
 
 - [x] **Fase 1:** agendar e consultar
-- [ ] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
+- [x] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
 - [ ] **Fase 3:** `/cancelar id` e `/remarcar id; data; horário`
 - [ ] **Fase 4:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
