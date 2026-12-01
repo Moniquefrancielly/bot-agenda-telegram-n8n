@@ -1,0 +1,180 @@
+{
+  "name": "Bot Agenda Cabeleireira - Fase 2 (Lembrete)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Lembrete do dia seguinte (Fase 2)\n\n**Antes de publicar:**\n1. Ler agenda e Enviar lembrete: escolha as credenciais (Google Sheets e Telegram), a planilha e a aba \"Agendamentos\"\n2. No nó \"Montar lembrete\", troque CHAT_ID_DESTINO pelo chat_id de quem recebe (use /meuid no bot)\n3. Clique em \"Testar agora\" (Execute workflow) para receber a mensagem na hora\n4. Clique em Publish: o lembrete passa a sair todo dia às 19:00\n\n**Lembre:** o n8n precisa estar rodando às 19:00 (notebook ligado).",
+        "height": 320,
+        "width": 460
+      },
+      "id": "881ffa19-d2ea-4afb-b3c3-d97611985e51",
+      "name": "Instruções",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 19
+            }
+          ]
+        }
+      },
+      "id": "b6df219d-93fa-4b94-8b62-a620aa65d8a3",
+      "name": "Todo dia às 19h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        432
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b657a5f9-7e32-4f20-8ad8-c907cce47fcc",
+      "name": "Testar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        128,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1oPOtsxE6akDZk4c76Ta3JtWF3MgO0I37GqS5z3e-QdU",
+          "mode": "list",
+          "cachedResultName": "AgendaCabelereira",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oPOtsxE6akDZk4c76Ta3JtWF3MgO0I37GqS5z3e-QdU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Agendamentos",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "4576f987-c7eb-4214-9656-83221db8c490",
+      "name": "Ler agenda",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        512
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ALHqkjMOozfLtyeS",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIGURAÇÃO =====\n  // chat_id de quem recebe o lembrete (descubra com /meuid no bot). Para testar, use o seu.\n  const CHAT_ID_DESTINO = 1234567890;\n  // true = avisa \"nenhum agendamento\" quando amanhã está livre; false = fica em silêncio\n  const AVISAR_SE_VAZIO = true;\n  const TZ = 'America/Sao_Paulo';\n  // ========================\n\n  const pad = (n) => String(n).padStart(2, '0');\n  const normData = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n    return x ? `${pad(x[1])}/${pad(x[2])}/${x[3]}` : String(s ?? '').trim();\n  };\n  const normHora = (s) => {\n    const x = String(s ?? '').trim().match(/^(\\d{1,2}):(\\d{2})/);\n    return x ? `${pad(x[1])}:${x[2]}` : '00:00';\n  };\n  const toMin = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };\n  const numero = (v) => {\n    let s = String(v ?? '').replace(/R\\$|\\s/gi, '');\n    if (s.includes(',')) s = s.replace(/\\./g, '').replace(',', '.');\n    const n = Number(s);\n    return Number.isFinite(n) ? n : 0;\n  };\n  const brl = (n) => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n  const fmtDur = (min) => {\n    const h = Math.floor(min / 60);\n    const m = min % 60;\n    if (h === 0) return `${m}min`;\n    return m === 0 ? `${h}h` : `${h}h${pad(m)}`;\n  };\n\n  // data de amanhã no fuso de São Paulo\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());\n  const [y, m, d] = iso.split('-').map(Number);\n  const amanha = new Date(Date.UTC(y, m - 1, d) + 86400000);\n  const dataAmanha = `${pad(amanha.getUTCDate())}/${pad(amanha.getUTCMonth() + 1)}/${amanha.getUTCFullYear()}`;\n  const semana = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\n  const titulo = `${semana[amanha.getUTCDay()]}, ${dataAmanha}`;\n\n  const rows = $input.all().map((i) => i.json).filter((r) => r && String(r.id ?? '').trim() !== '');\n  const dia = rows\n    .filter((r) => String(r.status ?? '').trim().toLowerCase() !== 'cancelado')\n    .filter((r) => normData(r.data) === dataAmanha)\n    .sort((a, b) => toMin(normHora(a.horario)) - toMin(normHora(b.horario)));\n\n  if (!dia.length) {\n    if (!AVISAR_SE_VAZIO) return [];\n    return [{ json: { chat_id: CHAT_ID_DESTINO, text: `🔔 Amanhã (${titulo}): nenhum agendamento.` } }];\n  }\n\n  const linhas = dia.map((r) => `${normHora(r.horario)} - ${r.cliente} | ${r.servico} | ${fmtDur(Number(r.duracao_min) || 60)} | ${brl(numero(r.valor))}`);\n  const totalValor = dia.reduce((soma, r) => soma + numero(r.valor), 0);\n  const totalMin = dia.reduce((soma, r) => soma + (Number(r.duracao_min) || 60), 0);\n  const text = [\n    `🔔 Agenda de amanhã (${titulo})`,\n    '',\n    ...linhas,\n    '',\n    `Total: ${dia.length} atendimento(s) | ${fmtDur(totalMin)} | ${brl(totalValor)}`,\n  ].join('\\n');\n\n  return [{ json: { chat_id: CHAT_ID_DESTINO, text } }];"
+      },
+      "id": "58b665cb-c4cf-40d0-85ac-caa87da2ae62",
+      "name": "Montar lembrete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ String($json.text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "a60215c2-85f0-4847-9533-0aadd77dec59",
+      "name": "Enviar lembrete",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        512
+      ],
+      "webhookId": "cc62bea4-935a-417f-a22f-634c3228222d",
+      "credentials": {
+        "telegramApi": {
+          "id": "8XgYSEQpbBfBUDfp",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Todo dia às 19h": {
+      "main": [
+        [
+          {
+            "node": "Ler agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Testar agora": {
+      "main": [
+        [
+          {
+            "node": "Ler agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler agenda": {
+      "main": [
+        [
+          {
+            "node": "Montar lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar lembrete": {
+      "main": [
+        [
+          {
+            "node": "Enviar lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a24d7a29-9cac-4288-8aaf-06fb6b07fd40",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4d79504f233504c06909089936ea5de90202291b00f104564c9186f193fa8e11"
+  },
+  "nodeGroups": [],
+  "id": "8b6M6Fnob3lAvrT1",
+  "tags": []
+}
