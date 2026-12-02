@@ -178,6 +178,11 @@ Abra o n8n em `http://localhost:5678`.
 - [x] **Fase 4:** `/concluir` (fecha o dia) e `/faltou` (registra falta)
 - [ ] **Fase 5:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
+## Limitações
+
+- O bot e o lembrete só funcionam com o n8n rodando: se o computador estiver desligado, suspenso ou sem internet às 19h, o lembrete daquele dia não é enviado.
+- Para uso contínuo, o ideal é hospedar o n8n em um servidor (Render, Railway ou uma VPS).
+
 ## Stack
 
 n8n (Community) · Telegram Bot API · Google Sheets · JavaScript (nó Code) · ngrok
