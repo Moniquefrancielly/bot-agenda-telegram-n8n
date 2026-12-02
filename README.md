@@ -149,7 +149,8 @@ Abra o n8n em `http://localhost:5678`.
 - [x] **Fase 1:** agendar e consultar
 - [x] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
 - [x] **Fase 3:** cancelar e remarcar
-- [ ] **Fase 4:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
+- [ ] **Fase 4:** `/concluir` (fecha o dia) e `/faltou` (marca falta)
+- [ ] **Fase 5:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
 ## Stack
 
