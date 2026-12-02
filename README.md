@@ -14,6 +14,8 @@ Projeto de portfólio do bootcamp de n8n.
 - **Lembrete diário às 19h** com os atendimentos do dia seguinte (Fase 2)
 - `/cancelar` cancela um atendimento (ele deixa de aparecer na agenda e no lembrete)
 - `/remarcar` muda a data e o horário de um atendimento, com checagem de conflito
+- `/concluir` fecha o dia: marca como concluídos os atendimentos pendentes e mostra o resumo
+- `/faltou` registra falta de um ou mais atendimentos
 
 ## Comandos
 
@@ -25,6 +27,8 @@ Projeto de portfólio do bootcamp de n8n.
 | `/ajuda` | lista os comandos |
 | `/remarcar id; nova data; novo horário` | `/remarcar 7; 05/12; 15:00` |
 | `/cancelar id` | `/cancelar 7` |
+| `/concluir [data]` | `/concluir 03/12` (sem data, vale hoje) |
+| `/faltou id` | `/faltou 7` ou `/faltou 7 9 12` |
 
 Detalhes:
 - A duração é em minutos. Se omitida, o padrão é 60.
@@ -33,6 +37,10 @@ Detalhes:
 - O `id` aparece na `/agenda`, depois do `#`. Também funciona `/cancelar #7`.
 - `/remarcar` mantém cliente, serviço, valor e duração. Só muda data e horário.
 - Atendimentos cancelados não podem ser remarcados: faça um novo `/agendar`.
+- `/concluir` só aceita hoje ou dias que já passaram.
+- `/faltou` pode ser usado antes ou depois do `/concluir`: se o atendimento já estava concluído, ele passa a ser falta.
+- Atendimentos concluídos ou com falta não podem ser cancelados nem remarcados. Para outro horário, faça um novo `/agendar`.
+- Quem faltou deixa o horário livre para novos agendamentos.
 
 ## Fluxo do workflow
 
@@ -40,7 +48,7 @@ Detalhes:
 Telegram Trigger → Parse comando → Precisa da planilha?
                                      ├─ sim → Ler planilha → Processar → Gravar?
                                      │                                    ├─ sim → Gravar agendamento → Confirmar → Responder
-                                     │                                    └─ não → Cancelar/remarcar?
+                                     │                                    └─ não → Atualizar?
                                      │                                               ├─ sim → Atualizar planilha → Confirmar → Responder
                                      │                                               └─ não → Responder
                                      └─ não → Responder
@@ -49,6 +57,8 @@ Telegram Trigger → Parse comando → Precisa da planilha?
 - **Parse comando** (Code): interpreta e valida a mensagem.
 - **Processar** (Code): checa conflito e gera o `id`, ou monta a agenda do dia.
 - **Responder** (Telegram): um único nó de resposta para todos os caminhos.
+- **Atualizar?** (If): decide se a planilha precisa ser alterada (cancelar, remarcar, concluir ou registrar falta).
+- **Atualizar planilha** (Google Sheets): altera `status`, `data` e `horario` da linha do atendimento, uma vez por atendimento.
 
 ## Lembrete diário (Fase 2)
 
@@ -88,8 +98,19 @@ Crie uma planilha no Google Sheets com uma aba chamada **`Agendamentos`** e este
 ```
 id | cliente | data | horario | servico | valor | duracao_min | status | criado_em
 ```
-Valores da coluna `status`: `agendado` ou `cancelado`. Atendimentos cancelados são ignorados na agenda, na checagem de conflito e no lembrete.
+
 Dica: formate as colunas `data` e `horario` como **Texto simples** (Formatar → Número → Texto simples) para o Google não converter os valores.
+
+Valores da coluna `status`:
+
+| Status | Significado | Aparece na agenda? |
+|---|---|---|
+| `agendado` | marcado, ainda vai acontecer | sim |
+| `concluido` | atendimento realizado | sim, com ✅ |
+| `faltou` | cliente não compareceu | sim, com ❌ |
+| `cancelado` | desmarcado | não |
+
+Atendimentos cancelados são ignorados na agenda, na checagem de conflito e no lembrete.
 
 ## Como rodar no Windows (PowerShell + ngrok)
 
@@ -141,7 +162,12 @@ Abra o n8n em `http://localhost:5678`.
 /cancelar 7  → cancela
 /remarcar 4; 04/12; 08:00  → remarca e confirma
 /cancelar 7  → "já está cancelado"
-/remarcar 30; 06/12; 11:00    → "Não encontrei o atendimento #30"
+/remarcar 30; 06/12; 11:00  → "Não encontrei o atendimento #30"
+/concluir 01/12  → fecha os agendados do dia com resumo
+/faltou 10  → "❌ Falta registrada"
+/agenda 01/12/2026 → ✅ nos concluídos e ❌ na falta
+/concluir 01/12  → "já estão concluídos"
+/concluir 03/12  → "o dia ainda não chegou"
 ```
 
 ## Roadmap
@@ -149,7 +175,7 @@ Abra o n8n em `http://localhost:5678`.
 - [x] **Fase 1:** agendar e consultar
 - [x] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
 - [x] **Fase 3:** cancelar e remarcar
-- [ ] **Fase 4:** `/concluir` (fecha o dia) e `/faltou` (marca falta)
+- [x] **Fase 4:** `/concluir` (fecha o dia) e `/faltou` (registra falta)
 - [ ] **Fase 5:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
 ## Stack
