@@ -2,20 +2,21 @@
 
 Bot de Telegram que registra e consulta agendamentos de uma cabeleireira, usando **n8n (Community Edition, gratuito, self-hosted)** e **Google Sheets** como banco de dados.
 
-Projeto de portfólio do bootcamp de n8n.
+Projeto de portfólio pessoal.
 
-## Funcionalidades (Fase 1)
+## Funcionalidades 
 
-- `/agendar` registra um atendimento na planilha (cliente, data, horário, serviço, valor, duração)
-- `/agenda` lista os atendimentos de um dia, com total de atendimentos e valor
-- Checagem de **conflito de horário** (considera a duração de cada atendimento)
-- Validação de data, horário, valor e duração, com mensagens de erro claras
-- Restrição de acesso por `chat_id`
-- **Lembrete diário às 19h** com os atendimentos do dia seguinte (Fase 2)
-- `/cancelar` cancela um atendimento (ele deixa de aparecer na agenda e no lembrete)
-- `/remarcar` muda a data e o horário de um atendimento, com checagem de conflito
-- `/concluir` fecha o dia: marca como concluídos os atendimentos pendentes e mostra o resumo
-- `/faltou` registra falta de um ou mais atendimentos
+- `/agendar` registra um atendimento na planilha (cliente, data, horário, serviço, valor, duração) *(Fase 1)*
+- `/agenda` lista os atendimentos de um dia, com total de atendimentos e valor *(Fase 1)*
+- Checagem de **conflito de horário** (considera a duração de cada atendimento) *(Fase 1)*
+- Validação de data, horário, valor e duração, com mensagens de erro claras *(Fase 1)*
+- Restrição de acesso por `chat_id` *(Fase 1)*
+- **Lembrete diário às 19h** com os atendimentos do dia seguinte *(Fase 2)* 
+- `/cancelar` cancela um atendimento (ele deixa de aparecer na agenda e no lembrete) *(Fase 3)*
+- `/remarcar` muda a data e o horário de um atendimento, com checagem de conflito *(Fase 3)*
+- `/concluir` fecha o dia: marca como concluídos os atendimentos pendentes e mostra o resumo *(Fase 4)*
+- `/faltou` registra falta de um ou mais atendimentos *(Fase 4)*
+- `/relatorio` mostra o resumo do mês: atendimentos concluídos, horas, valor recebido, faltas, cancelados e totais por serviço *(Fase 5)*
 
 ## Comandos
 
@@ -29,6 +30,7 @@ Projeto de portfólio do bootcamp de n8n.
 | `/cancelar id` | `/cancelar 7` |
 | `/concluir [data]` | `/concluir 03/12` (sem data, vale hoje) |
 | `/faltou id` | `/faltou 7` ou `/faltou 7 9 12` |
+| `/relatorio [mm/aaaa]` | `/relatorio 11/2026` (sem data, vale o mês atual) |
 
 Detalhes:
 - A duração é em minutos. Se omitida, o padrão é 60.
@@ -41,6 +43,7 @@ Detalhes:
 - `/faltou` pode ser usado antes ou depois do `/concluir`: se o atendimento já estava concluído, ele passa a ser falta.
 - Atendimentos concluídos ou com falta não podem ser cancelados nem remarcados. Para outro horário, faça um novo `/agendar`.
 - Quem faltou deixa o horário livre para novos agendamentos.
+- `/relatorio anterior` mostra o mês passado, e `/relatorio 11` usa o ano atual.
 
 ## Fluxo do workflow
 
@@ -90,6 +93,37 @@ Total: 2 atendimento(s) | 3h18 | R$ 300,00
 **Configuração:** importe o JSON em um workflow novo, escolha as credenciais (Google Sheets e Telegram), a planilha e a aba `Agendamentos`, ajuste `CHAT_ID_DESTINO` e clique em **Publish**.
 
 > O n8n precisa estar rodando às 19h. Se estiver desligado nesse horário, o lembrete daquele dia não é enviado.
+
+## Relatório mensal (Fase 5)
+
+O comando `/relatorio` resume os atendimentos de um mês. Pode ser pedido a qualquer momento: no meio do mês, ele mostra o que já aconteceu e o que ainda está previsto.
+
+```
+/relatorio              → mês atual
+/relatorio 11/2026      → um mês específico
+/relatorio anterior     → mês passado
+```
+
+![Relatório mensal no Telegram](docs/imgRelatorio_telegram_bot.png)
+
+### O que o relatório mostra
+
+| Item | Como é calculado |
+|---|---|
+| ✅ Concluídos | atendimentos com status `concluido`, com horas trabalhadas e valor recebido |
+| ❌ Faltas | atendimentos `faltou`, com a porcentagem e o valor não recebido |
+| 🗑️ Cancelados | quantidade de atendimentos `cancelado` |
+| ⏳ A realizar | atendimentos de hoje em diante, com o valor previsto |
+| ⚠️ Sem fechamento | dias que já passaram e ainda estão como `agendado` (falta usar `/concluir`) |
+| Ticket médio | valor recebido dividido pelos concluídos |
+| Por serviço | quantidade e valor por serviço, entre os concluídos (os 10 maiores) |
+
+O valor recebido e as horas dependem do uso do `/concluir` e do `/faltou` ao fim de cada dia. Quando algum dia passado fica sem fechamento, o relatório avisa em "Sem fechamento".
+
+### Casos tratados
+
+- Mês sem registros: `📊 11/2026: nenhum atendimento registrado.`
+- Mês inválido: `Mês inválido: "15". Use de 1 a 12.`
 
 ## Planilha
 
@@ -168,6 +202,9 @@ Abra o n8n em `http://localhost:5678`.
 /agenda 01/12/2026 → ✅ nos concluídos e ❌ na falta
 /concluir 01/12  → "já estão concluídos"
 /concluir 03/12  → "o dia ainda não chegou"
+/relatorio → relatório do mês atual (com dados)
+/relatorio anterior  → "nenhum atendimento registrado" (mês vazio)
+/relatorio 15/2026   → "Mês inválido"
 ```
 
 ## Roadmap
@@ -176,7 +213,7 @@ Abra o n8n em `http://localhost:5678`.
 - [x] **Fase 2:** lembrete automático dos atendimentos do dia seguinte (Schedule Trigger)
 - [x] **Fase 3:** cancelar e remarcar
 - [x] **Fase 4:** `/concluir` (fecha o dia) e `/faltou` (registra falta)
-- [ ] **Fase 5:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
+- [x] **Fase 5:** `/relatorio mm/aaaa` com atendimentos, horas trabalhadas, serviços e valores
 
 ## Limitações
 
