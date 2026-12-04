@@ -32,6 +32,8 @@ Projeto de portfólio pessoal.
 | `/faltou id` | `/faltou 7` ou `/faltou 7 9 12` |
 | `/relatorio [mm/aaaa]` | `/relatorio 11/2026` (sem data, vale o mês atual) |
 
+![Comandos do bot no Telegram](docs/imgComandos_telegram_bot.png)
+
 Detalhes:
 - A duração é em minutos. Se omitida, o padrão é 60.
 - Data aceita `dd/mm` ou `dd/mm/aaaa`. Sem ano, usa o ano atual (ou o próximo, se a data já passou).
@@ -56,6 +58,7 @@ Telegram Trigger → Parse comando → Precisa da planilha?
                                      │                                               └─ não → Responder
                                      └─ não → Responder
 ```
+![Fluxo do bot no n8n](docs/img2_fluxo_n8n.png)
 
 - **Parse comando** (Code): interpreta e valida a mensagem.
 - **Processar** (Code): checa conflito e gera o `id`, ou monta a agenda do dia.
@@ -72,7 +75,7 @@ Todo dia às 19h ─┐
                  ├→ Ler agenda → Montar lembrete → Enviar lembrete
 Testar agora ────┘
 ```
-
+![Fluxo workflow Lembrete Diario](docs/img3_fluxo_telegram_bot.png)
 Exemplo de mensagem:
 
 ```
@@ -83,6 +86,7 @@ Exemplo de mensagem:
 
 Total: 2 atendimento(s) | 3h18 | R$ 300,00
 ```
+![Lembrete diário no Telegram](docs/imgLembreteDiario_telegram_bot.png)
 
 - Lê a mesma planilha em que o bot grava e ordena por horário.
 - Ignora atendimentos com status `cancelado`.
@@ -126,6 +130,8 @@ O valor recebido e as horas dependem do uso do `/concluir` e do `/faltou` ao fim
 - Mês inválido: `Mês inválido: "15". Use de 1 a 12.`
 
 ## Planilha
+
+![Planilha de agendamentos](docs/img1_planilha_bot.png)
 
 Crie uma planilha no Google Sheets com uma aba chamada **`Agendamentos`** e estes cabeçalhos na linha 1, nesta ordem:
 
@@ -173,39 +179,62 @@ Abra o n8n em `http://localhost:5678`.
 ## Configuração
 
 1. **Bot:** no Telegram, fale com o `@BotFather`, use `/newbot` e guarde o token.
-2. **Importar:** no n8n, menu `⋯` → *Import from file* → `bot-agenda-fase1.json`.
+2. **Importar:** no n8n, crie um workflow vazio e use o menu `⋯` → *Import from file* → `workflows/bot-agendacabeleireira.json`. O lembrete (`workflows/lembrete-diario.json`) é importado do mesmo jeito, em outro workflow.
 3. **Credenciais:**
    - Telegram API (token do BotFather) nos nós *Telegram Trigger* e *Responder*.
    - Google Sheets OAuth2 nos nós *Ler planilha* e *Gravar agendamento*. Copie a **OAuth Redirect URL** mostrada na credencial (com o ngrok, algo como `https://xxxx.ngrok-free.dev/rest/oauth2-credential/callback`) para *URIs de redirecionamento autorizados* no Google Cloud, e adicione seu e-mail em *Usuários de teste*.
-4. **Planilha:** nos dois nós de Google Sheets, selecione a sua planilha e a aba `Agendamentos`.
+   - Google Sheets OAuth2 nos nós *Ler planilha*, *Gravar agendamento* e *Atualizar planilha*. (resto igual)
+4. **Planilha:** nos nós do Google Sheets, selecione a sua planilha e a aba `Agendamentos`.
 5. **Segurança:** envie `/meuid` ao bot e coloque o número em `ALLOWED_CHAT_IDS` no nó *Parse comando*, por exemplo `[123456789, 987654321]`.
 6. **Publicar** o workflow (botão *Publish*) e testar.
 
 ## Testes rápidos
 
+ Comando | Resultado esperado 
 ```
-/agendar Mariana; 02/12/2026; 14:30; Escova; 180; →ok
-/agendar Letycia; 02/12/2026; 10:30; Escova; 180; →ok
-/agendar Ana; 02/12/2026; 16:45; corte; 80 →ok
-/agendar Carol; 03/12/2026; 10:00; Progressiva; 200; 120; →ok
-/agendar Kiara; 03/12/2026; 14:00; Pintar; 100; 1,3h; →ok
-/agendar Joana; 04/12; 10:00; Corte; 50 →ok
-/agendar Claudia; 02/12/2026; 11:00; Corte; 80 →avisar conflito
-/agendar Laysa; 32/12/2026; 14:00; Escova; 180; →data inválida
-/agenda 02/12/2026 →consulta
-/cancelar 7  → cancela
-/remarcar 4; 04/12; 08:00  → remarca e confirma
-/cancelar 7  → "já está cancelado"
-/remarcar 30; 06/12; 11:00  → "Não encontrei o atendimento #30"
-/concluir 01/12  → fecha os agendados do dia com resumo
-/faltou 10  → "❌ Falta registrada"
-/agenda 01/12/2026 → ✅ nos concluídos e ❌ na falta
-/concluir 01/12  → "já estão concluídos"
-/concluir 03/12  → "o dia ainda não chegou"
-/relatorio → relatório do mês atual (com dados)
-/relatorio anterior  → "nenhum atendimento registrado" (mês vazio)
-/relatorio 15/2026   → "Mês inválido"
+/agendar Mariana; 02/12/2026; 14:30; Escova; 180; |  → ok
+/agendar Letycia; 02/12/2026; 10:30; Escova; 180; |  → ok
+/agendar Ana; 02/12/2026; 16:45; corte; 80    | →ok
+/agendar Carol; 03/12/2026; 10:00; Progressiva; 200; 120;  | → ok
+/agendar Kiara; 03/12/2026; 14:00; Pintar; 100; 1,3h;  | → ok
+/agendar Joana; 04/12; 10:00; Corte; 50  | → ok
+/agendar Claudia; 02/12/2026; 11:00; Corte; 80   | → avisar conflito
+/agendar Laysa; 32/12/2026; 14:00; Escova; 180;  | → data inválida
+/agenda 02/12/2026   | → consulta
+/cancelar 7   | → cancela
+/remarcar 4; 04/12; 08:00   | → remarca e confirma
+/cancelar 7   | → "já está cancelado"
+/remarcar 30; 06/12; 11:00   | → "Não encontrei o atendimento #30"
+/concluir 01/12   | → fecha os agendados do dia com resumo
+/faltou 10   | → "❌ Falta registrada"
+/agenda 01/12/2026   | → ✅ nos concluídos e ❌ na falta
+/concluir 01/12    | → "já estão concluídos"
+/concluir 03/12    | → "o dia ainda não chegou"
+/relatorio    | → relatório do mês atual (com dados)
+/relatorio anterior    | → "nenhum atendimento registrado" (mês vazio)
+/relatorio 15/2026     | → "Mês inválido"
 ```
+<details>
+<summary>📸 Ver prints dos testes</summary>
+
+### Agendar e consultar agenda
+![Agendar](docs/img1_telegram_bot.png)
+![Agendar](docs/img2_telegram_bot.png)
+![Consultar](docs/img3_telegram_bot.png)
+
+### Cancelar e remarcar
+![Cancelar](docs/imgCancelar_telegram_bot.png)
+![](docs/img7_telegram_bot.png)
+![Remarcar](docs/imgRemarcar_telegram_bot.png)
+
+
+### Concluir e registrar falta
+![Concluir](docs/imgConcluir_telegram_bot.png)
+![Concluir](docs/img10_telegram_bot.png)
+
+![Faltou](docs/imgFaltar_telegram_bot.png)
+
+</details>
 
 ## Roadmap
 
@@ -223,3 +252,7 @@ Abra o n8n em `http://localhost:5678`.
 ## Stack
 
 n8n (Community) · Telegram Bot API · Google Sheets · JavaScript (nó Code) · ngrok
+
+## Licença
+
+Distribuído sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
